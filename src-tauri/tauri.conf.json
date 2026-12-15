@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Wavescan",
+  "productName": "Wavescan HDR Test",
   "version": "../package.json",
-  "identifier": "app.wavescan",
+  "identifier": "app.wavescan.mugen.hdrtest",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "withGlobalTauri": false,
     "windows": [
       {
-        "title": "Wavescan",
+        "title": "Wavescan HDR Test",
         "width": 1100,
         "height": 760,
         "minWidth": 720,
@@ -28,7 +28,11 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "app", "dmg"],
+    "targets": [
+      "nsis",
+      "app",
+      "dmg"
+    ],
     "category": "Utility",
     "copyright": "GPL-3.0-or-later",
     "shortDescription": "Wuthering Waves echo scanner for Wuthering Tools and Tacet Lab",
@@ -44,14 +48,20 @@
       "signingIdentity": "-"
     },
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper" }
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
     }
   },
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJENzdDRTg0QjM2RkJFRDkKUldUWnZtK3poTTUzdlgvOWxwSjFtOXBlSzBrMFFKa1RRb2dWTmxWVUlVNXhGQzVDeUJZUkUxZzYK",
-      "endpoints": ["https://github.com/wavescan/wavescan/releases/latest/download/latest.json"],
-      "windows": { "installMode": "passive" }
+      "endpoints": [
+        "https://github.com/wavescan/wavescan/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

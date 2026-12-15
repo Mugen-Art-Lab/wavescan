@@ -30,7 +30,7 @@ async function start() {
   // App updates (ADR 0035). Local builds (no WAVESCAN_BUILD) never update themselves.
   const updater = createUpdater({
     installed: info?.version ?? "0.0.0",
-    enabled: Boolean(info?.build),
+    enabled: false, // Isolated HDR hardware test; never install official updates.
     check: checkWithTauri,
     relaunch,
     storage,
