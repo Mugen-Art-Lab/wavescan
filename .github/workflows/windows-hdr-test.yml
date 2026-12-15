@@ -45,7 +45,7 @@ jobs:
           Copy-Item $files[0].FullName hdr-test-artifacts/
           $hash = (Get-FileHash $files[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($files[0].Name)" | Set-Content -Encoding ascii hdr-test-artifacts/SHA256SUMS.txt
-          "HDR source: 14eaa1f3b84f90f624c2c00bec276fe65fbf9ed5" | Set-Content -Encoding ascii hdr-test-artifacts/BUILD.txt
+          "HDR source: b8b4e4fbecede5bf8a3f6145d8002695c6a9767c" | Set-Content -Encoding ascii hdr-test-artifacts/BUILD.txt
           "Test packaging commit: $env:GITHUB_SHA" | Add-Content -Encoding ascii hdr-test-artifacts/BUILD.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
