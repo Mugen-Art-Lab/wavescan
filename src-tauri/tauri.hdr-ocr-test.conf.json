@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Wavescan HDR OCR Test",
+  "identifier": "app.wavescan.hdrocrtest",
+  "app": {
+    "windows": [
+      {
+        "title": "Wavescan HDR + OCR TEST",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 720,
+        "minHeight": 520
+      }
+    ],
+    "appDirectoriesOverride": {
+      "config": "./data/config",
+      "data": "./data",
+      "localData": "./data/webview",
+      "cache": "./data/cache",
+      "log": "./data/logs"
+    }
+  }
+}

@@ -1,0 +1,56 @@
+name: Windows HDR + OCR hardware test (artifact only)
+on:
+  push:
+    branches: [test/windows-hdr-ocr]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-hdr-ocr-hardware-test
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.repository == 'Mugen-Art-Lab/wavescan' && github.ref == 'refs/heads/test/windows-hdr-ocr'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: rustup show active-toolchain
+      - run: rustup target add x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: src-tauri
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:fixtures:tesseract
+      - name: Build isolated unsigned portable test app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:WAVESCAN_BUILD = $env:GITHUB_SHA.Substring(0,7)
+          npm run tauri build -- --target x86_64-pc-windows-msvc --no-bundle --config src-tauri/tauri.hdr-ocr-test.conf.json
+          if ($LASTEXITCODE -ne 0) { throw 'Tauri build failed' }
+          $stage = Join-Path $env:RUNNER_TEMP 'Wavescan-HDR-OCR-Test'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          $exe = Join-Path $stage 'Wavescan-HDR-OCR-Test.exe'
+          Copy-Item src-tauri/target/x86_64-pc-windows-msvc/release/wavescan.exe $exe
+          Copy-Item LICENSE $stage
+          Copy-Item docs/hdr-ocr-hardware-test.md (Join-Path $stage 'TEST-README.md')
+          git archive --format=zip -o (Join-Path $stage 'corresponding-source.zip') HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Wavescan-HDR-OCR-Test.exe" | Set-Content -Encoding ascii (Join-Path $stage 'SHA256SUMS.txt')
+          @("Build: $env:GITHUB_SHA", "HDR source: 99dadee682a235364411e147149ebbff3260012e", "OCR source: 6f5bf716b38eb868ddb2b29c42cf460f1bd1a532", "Run: $env:GITHUB_RUN_ID", "Test only; updates disabled; isolated data") | Set-Content (Join-Path $stage 'BUILD.txt')
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Wavescan-HDR-OCR-Test-Windows-x64
+          path: ${{ runner.temp }}/Wavescan-HDR-OCR-Test/
+          if-no-files-found: error
+          retention-days: 7
