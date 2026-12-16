@@ -252,7 +252,8 @@ impl AppState {
         )?;
         safety::mask_user_id(&mut masked)?;
         let mut rgba = masked.to_rgba();
-        for pixel in rgba.chunks_exact_mut(4) {
+        let (pixels, _) = rgba.as_chunks_mut::<4>();
+        for pixel in pixels {
             pixel[3] = 255;
         }
         let mut out = Vec::with_capacity(8 + rgba.len());
