@@ -780,7 +780,10 @@ mod tests {
             vec![],
         );
         state.start_capture(30).unwrap();
-        assert!(matches!(state.diagnostic_frame(1), Err(Error::FrameExpired)));
+        assert!(matches!(
+            state.diagnostic_frame(1),
+            Err(Error::FrameExpired)
+        ));
         state
             .sample_regions(&[FracRect::new(0.1, 0.1, 0.1, 0.1)], 32)
             .unwrap();
@@ -795,7 +798,10 @@ mod tests {
         };
         assert_eq!(pixel(10, 10), [56, 34, 12, 255]);
         assert_eq!(pixel(1900, 1070), [0, 0, 0, 255]);
-        assert!(matches!(state.diagnostic_frame(2), Err(Error::FrameExpired)));
+        assert!(matches!(
+            state.diagnostic_frame(2),
+            Err(Error::FrameExpired)
+        ));
     }
 
     #[test]
