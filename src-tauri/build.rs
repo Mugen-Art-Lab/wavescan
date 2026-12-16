@@ -13,6 +13,7 @@ fn main() {
             "stop_capture",
             "capture_status",
             "capture_preview",
+            "diagnostic_frame",
             "ocr_region",
             "auto_mode_status",
             "arm_auto_mode",

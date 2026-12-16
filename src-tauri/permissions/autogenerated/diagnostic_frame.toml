@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-diagnostic-frame"
+description = "Enables the diagnostic_frame command without any pre-configured scope."
+commands.allow = ["diagnostic_frame"]
+
+[[permission]]
+identifier = "deny-diagnostic-frame"
+description = "Denies the diagnostic_frame command without any pre-configured scope."
+commands.deny = ["diagnostic_frame"]

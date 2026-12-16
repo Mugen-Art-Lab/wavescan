@@ -18,3 +18,7 @@ Build 0e91ceb, Windows 1920×1080 at 100%, bundled data hash a05d769f4e46f3c65a5
 ## Test-only full-size frame export
 
 In Diagnostics enable **Keep full-size masked OCR frame on next Run (test only)** before running. The app copies the exact pinned frame used for OCR, masks UID in Rust, keeps full-size RGB pixels (alpha made opaque), and retains the result in memory until the next run. Click **Save full-size PNG** (check Downloads); if the webview does not download, click **Copy full-size PNG**, paste into Paint and save PNG without resizing. Export is explicit; nothing is uploaded. Filename includes mode/white, resolution and frame sequence. This test-only copy adds time to the diagnostic read, so its total timing is not comparable. Review remaining private data before sharing. This feature is not intended for the OCR-only PR. No changes to HDR conversion, OCR profile, normal preview limit or capture safety.
+
+### Test-only IPC permission
+
+Live test of 4e39e96 reported `Command diagnostic_frame not allowed by ACL`; OCR itself remained correct in SDR (5/5). Register the command in build.rs and grant only allow-diagnostic-frame to the existing main-window capability. This is a test-branch-only permission for the already UID-masked pinned-frame export; no broad filesystem, shell or additional capture permissions. The generated permission is tracked like the other commands. Live export validation remains required.
