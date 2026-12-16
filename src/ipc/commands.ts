@@ -51,6 +51,11 @@ export function getCapturePreview(maxWidth: number): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>("capture_preview", { maxWidth });
 }
 
+/** Full-size masked PNG source pixels from the same frame pin as the OCR. */
+export function getDiagnosticFrame(seq: number): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>("diagnostic_frame", { seq });
+}
+
 export function ocrRegion(region: FracRect): Promise<OcrResult> {
   return invoke<OcrResult>("ocr_region", { region });
 }

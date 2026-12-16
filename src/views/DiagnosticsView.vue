@@ -9,6 +9,7 @@ import {
   errorMessage,
   findGameWindow,
   getCapturePreview,
+  getDiagnosticFrame,
   getCaptureStatus,
   getWindowCandidates,
   ocrRegion,
@@ -47,6 +48,11 @@ let lastPreview: DecodedPreview | null = null;
 const lastPreviewShown = ref(false);
 const showRegions = ref(true);
 const pictureCopied = ref(false);
+const keepFixture = ref(false);
+const fixtureReady = ref(false);
+const fixtureStatus = ref("");
+let fixtureFrame: DecodedPreview | null = null;
+let fixtureName = "";
 const confirmation = ref("");
 const inputRunning = ref(false);
 /** The last diagnostics run, so the input test can add to the same report. */
@@ -106,6 +112,56 @@ async function copyPicture() {
   }
 }
 
+/** Save only after an explicit click. No overlays, no resizing, no automatic upload. */
+async function saveFixture() {
+  const frame = fixtureFrame;
+  if (!frame) return;
+  try {
+    const target = document.createElement("canvas");
+    target.width = frame.width;
+    target.height = frame.height;
+    const context = target.getContext("2d");
+    if (!context) throw new Error("no canvas context");
+    context.putImageData(new ImageData(frame.rgba, frame.width, frame.height), 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => target.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("no PNG");
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = fixtureName;
+    document.body.appendChild(anchor);
+    try {
+      anchor.click();
+      fixtureStatus.value = "PNG download requested. Check Downloads.";
+    } finally {
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    }
+  } catch (error) {
+    fixtureStatus.value = errorMessage(error);
+  }
+}
+
+/** Clipboard fallback if WebView2 blocks the download. */
+async function copyFixture() {
+  const frame = fixtureFrame;
+  if (!frame) return;
+  try {
+    const target = document.createElement("canvas");
+    target.width = frame.width;
+    target.height = frame.height;
+    const context = target.getContext("2d");
+    if (!context) throw new Error("no canvas context");
+    context.putImageData(new ImageData(frame.rgba, frame.width, frame.height), 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => target.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("no PNG");
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    fixtureStatus.value = "Full-size PNG copied. Paste into Paint and save as PNG.";
+  } catch (error) {
+    fixtureStatus.value = errorMessage(error);
+  }
+}
+
 function publish(input: DiagnosticsInput) {
   lastInput = input;
   const report = buildReport(input);
@@ -118,6 +174,10 @@ async function run() {
   running.value = true;
   navigation.busy = true;
   copied.value = false;
+  fixtureReady.value = false;
+  fixtureStatus.value = "";
+  fixtureFrame = null;
+  const retain = keepFixture.value;
   const input: DiagnosticsInput = {
     app: props.info,
     gameData: props.gameData,
@@ -156,7 +216,36 @@ async function run() {
           step.value = "Reading the selected echo like a scan…";
           input.echoRead = await attempt(() =>
             readEchoForDiagnostics(
-              { sampleRegions, readRegions: readEchoRegions, engineName: readEngineName, now: () => performance.now() },
+              {
+                sampleRegions,
+                readRegions: async (seq, regions) => {
+                  const results = await readEchoRegions(seq, regions);
+                  if (retain) {
+                    const captured = await attempt(() => getDiagnosticFrame(seq));
+                    if (captured.ok) {
+                      try {
+                        const decoded = decodePreview(captured.value);
+                        if (decoded.width !== frame.width || decoded.height !== frame.height) {
+                          throw new Error("fixture dimensions changed");
+                        }
+                        const status = input.capture?.ok ? input.capture.value : null;
+                        const mode = status?.color_mode === "hdr" ? `hdr-${status.hdr_white_nits}nits` : "sdr";
+                        fixtureName = `wavescan-${mode}-${decoded.width}x${decoded.height}-seq${seq}.png`;
+                        fixtureFrame = decoded;
+                        fixtureReady.value = true;
+                        fixtureStatus.value = `Pinned frame ${seq}, ${decoded.width}×${decoded.height}. User ID masked.`;
+                      } catch (error) {
+                        fixtureStatus.value = errorMessage(error);
+                      }
+                    } else {
+                      fixtureStatus.value = captured.error;
+                    }
+                  }
+                  return results;
+                },
+                engineName: readEngineName,
+                now: () => performance.now(),
+              },
               frame,
             ),
           );
@@ -318,6 +407,40 @@ const mark: Record<Check["status"], string> = {
           Red: your User ID, blacked out and never read. On Bag → Echoes, each box should sit
           on its text.
         </span>
+      </div>
+      <div class="space-y-2 rounded border border-base-content/20 p-3 text-sm">
+        <label class="label cursor-pointer justify-start gap-2">
+          <input
+            v-model="keepFixture"
+            type="checkbox"
+            class="checkbox checkbox-sm"
+            :disabled="running"
+          >
+          <span>Keep full-size masked OCR frame on next Run (test only)</span>
+        </label>
+        <p>Review the picture before sharing. User ID is masked; other visible game details may remain.</p>
+        <div
+          v-if="fixtureReady"
+          class="flex flex-wrap gap-2"
+        >
+          <button
+            class="btn btn-sm"
+            :disabled="running"
+            @click="saveFixture"
+          >
+            Save full-size PNG
+          </button>
+          <button
+            class="btn btn-sm"
+            :disabled="running"
+            @click="copyFixture"
+          >
+            Copy full-size PNG
+          </button>
+        </div>
+        <p v-if="fixtureStatus">
+          {{ fixtureStatus }}
+        </p>
       </div>
       <canvas
         ref="canvas"

@@ -61,6 +61,7 @@ pub fn run() -> Result<(), Error> {
             commands::stop_capture,
             commands::capture_status,
             commands::capture_preview,
+            commands::diagnostic_frame,
             commands::ocr_region,
             commands::auto_mode_status,
             commands::arm_auto_mode,

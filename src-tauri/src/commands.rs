@@ -235,6 +235,33 @@ impl AppState {
         Ok(out)
     }
 
+    /// Full-size diagnostic copy of exactly the pinned OCR frame, never a desktop capture.
+    /// The UID is masked before bytes leave Rust. Alpha is made opaque for lossless
+    /// RGB export through the webview canvas.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::FrameExpired`] if the frame is not pinned, or [`Error::InvalidRegion`].
+    pub fn diagnostic_frame(&self, seq: u64) -> Result<Vec<u8>, Error> {
+        let frame = self.pinned_frame(seq)?;
+        let mut masked = Frame::from_bgra(
+            frame.width(),
+            frame.height(),
+            frame.seq(),
+            frame.pixels().to_vec(),
+        )?;
+        safety::mask_user_id(&mut masked)?;
+        let mut rgba = masked.to_rgba();
+        for pixel in rgba.chunks_exact_mut(4) {
+            pixel[3] = 255;
+        }
+        let mut out = Vec::with_capacity(8 + rgba.len());
+        out.extend_from_slice(&masked.width().to_le_bytes());
+        out.extend_from_slice(&masked.height().to_le_bytes());
+        out.extend_from_slice(&rgba);
+        Ok(out)
+    }
+
     /// See [`ocr_region`]. Blocking: call from a worker thread.
     ///
     /// # Errors
@@ -468,6 +495,19 @@ pub fn capture_preview(
     state
         .capture_preview(max_width)
         .map(tauri::ipc::Response::new)
+}
+
+/// Test-only full-resolution masked diagnostic frame from the same pin as OCR.
+///
+/// # Errors
+///
+/// See [`AppState::diagnostic_frame`].
+#[tauri::command]
+pub fn diagnostic_frame(
+    state: tauri::State<'_, AppState>,
+    seq: u64,
+) -> Result<tauri::ipc::Response, Error> {
+    state.diagnostic_frame(seq).map(tauri::ipc::Response::new)
 }
 
 /// Reads text from `region` (fractions of the frame) of the latest frame.
@@ -731,6 +771,31 @@ mod tests {
         };
         assert_eq!(pixel(10, 10), [255, 255, 255, 255], "normal area untouched");
         assert_eq!(pixel(620, 397), [0, 0, 0, 255], "User ID area blacked out");
+    }
+
+    #[test]
+    fn diagnostic_frame_is_full_size_masked_and_requires_a_pin() {
+        let state = state_with(
+            vec![Frame::solid(1920, 1080, 1, [12, 34, 56, 0]).unwrap()],
+            vec![],
+        );
+        state.start_capture(30).unwrap();
+        assert!(matches!(state.diagnostic_frame(1), Err(Error::FrameExpired)));
+        state
+            .sample_regions(&[FracRect::new(0.1, 0.1, 0.1, 0.1)], 32)
+            .unwrap();
+        let bytes = state.diagnostic_frame(1).unwrap();
+        let width = u32::from_le_bytes(bytes[0..4].try_into().unwrap());
+        let height = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
+        assert_eq!((width, height), (1920, 1080));
+        assert_eq!(bytes.len(), 8 + 1920 * 1080 * 4);
+        let pixel = |x: u32, y: u32| {
+            let i = 8 + ((y * width + x) * 4) as usize;
+            [bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]
+        };
+        assert_eq!(pixel(10, 10), [56, 34, 12, 255]);
+        assert_eq!(pixel(1900, 1070), [0, 0, 0, 255]);
+        assert!(matches!(state.diagnostic_frame(2), Err(Error::FrameExpired)));
     }
 
     #[test]
