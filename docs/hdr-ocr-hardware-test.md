@@ -22,3 +22,9 @@ In Diagnostics enable **Keep full-size masked OCR frame on next Run (test only)*
 ### Test-only IPC permission
 
 Live test of 4e39e96 reported `Command diagnostic_frame not allowed by ACL`; OCR itself remained correct in SDR (5/5). Register the command in build.rs and grant only allow-diagnostic-frame to the existing main-window capability. This is a test-branch-only permission for the already UID-masked pinned-frame export; no broad filesystem, shell or additional capture permissions. The generated permission is tracked like the other commands. Live export validation remains required.
+
+## WGC fixture acquisition — 2026-12-16
+
+Build 186f76f exported three full-size PNGs. Original PNGs received privately in a ZIP, verified 1920×1080 RGBA, no PNG metadata, UID region black and opaque. SDR seq291, HDR automatic 280 seq166, HDR manual 350 seq223. All five visible substats independently checked against the images and live reports; set name remains unscored until confirmed in game. Live capture reports again give 5/5 in each mode, without confidence flags. Reports' capture-status sequence precedes the pinned frame; the filename carries the actual export pin. No timing inference with export overhead.
+
+The local replay (Wavescan-WGC-OCR-Replay artifact, run-wgc-comparison.cmd) verifies all three original SHA-256 hashes and the UID mask, then runs legacy 3x/1.5 and candidate B 2x/1.0 column preparation through identical upstream Tesseract, extraction, and export. It saves wgc-ocr-comparison.json beside the PNGs before assertions. CI smoke uses an existing repository fixture only; the three new private frames are not committed or uploaded to the public fork. No automatic promotion. Replay results pending.

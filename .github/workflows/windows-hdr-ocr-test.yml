@@ -54,3 +54,43 @@ jobs:
           path: ${{ runner.temp }}/Wavescan-HDR-OCR-Test/
           if-no-files-found: error
           retention-days: 7
+  wgc-replay:
+    if: github.repository == 'Mugen-Art-Lab/wavescan' && github.ref == 'refs/heads/test/windows-hdr-ocr'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Package and smoke-test standalone replay
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:RUNNER_TEMP 'Wavescan-WGC-OCR-Replay'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item (Get-Command node.exe).Source (Join-Path $stage 'node.exe')
+          Copy-Item package.json,package-lock.json,vitest.fixtures.config.ts,tsconfig.json,tsconfig.node.json,tsconfig.app.json,LICENSE -Destination $stage
+          Copy-Item src,node_modules -Destination $stage -Recurse
+          New-Item -ItemType Directory -Force -Path "$stage/tests/support","$stage/public","$stage/fixtures/screens/echoes/1920x1080" | Out-Null
+          Copy-Item tests/wgcComparison.fixtures.ts "$stage/tests/"
+          Copy-Item tests/support/fixtureCompare.ts,tests/support/pngSample.ts,tests/support/echoReplay.ts "$stage/tests/support/"
+          Copy-Item public/tesseract "$stage/public/" -Recurse
+          Copy-Item fixtures/screens/echoes/1920x1080/dreamless-crit-rate-plus25.* "$stage/fixtures/screens/echoes/1920x1080/"
+          Copy-Item tools/run-wgc-comparison.cmd $stage
+          Set-Content "$stage/benchmark-build.txt" $env:GITHUB_SHA
+          Push-Location $stage
+          try {
+            & .\node.exe .\node_modules\vitest\vitest.mjs run --config vitest.fixtures.config.ts tests/wgcComparison.fixtures.ts
+            if ($LASTEXITCODE -ne 0) { throw 'Replay smoke failed' }
+          } finally { Pop-Location }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Wavescan-WGC-OCR-Replay
+          path: ${{ runner.temp }}/Wavescan-WGC-OCR-Replay/
+          if-no-files-found: error
+          retention-days: 7
