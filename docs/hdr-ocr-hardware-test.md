@@ -28,3 +28,18 @@ Live test of 4e39e96 reported `Command diagnostic_frame not allowed by ACL`; OCR
 Build 186f76f exported three full-size PNGs. Original PNGs received privately in a ZIP, verified 1920×1080 RGBA, no PNG metadata, UID region black and opaque. SDR seq291, HDR automatic 280 seq166, HDR manual 350 seq223. All five visible substats independently checked against the images and live reports; set name remains unscored until confirmed in game. Live capture reports again give 5/5 in each mode, without confidence flags. Reports' capture-status sequence precedes the pinned frame; the filename carries the actual export pin. No timing inference with export overhead.
 
 The local replay (Wavescan-WGC-OCR-Replay artifact, run-wgc-comparison.cmd) verifies all three original SHA-256 hashes and the UID mask, then runs legacy 3x/1.5 and candidate B 2x/1.0 column preparation through identical upstream Tesseract, extraction, and export. It saves wgc-ocr-comparison.json beside the PNGs before assertions. CI smoke uses an existing repository fixture only; the three new private frames are not committed or uploaded to the public fork. No automatic promotion. Replay results pending.
+
+## Completed exact-frame WGC replay — 2026-12-16
+
+User-supplied wgc-ocr-comparison.json, replay build fbf5f00b51cfb6648eed5519907594cb5009dfa5, capture build 186f76f, Node v24.23.0, model SHA-256 f1c22599ed6fd3eb821d87fdb43e09f98b61179a4abe38c43cfca2cdcb9f5ec2. The six rows match the three original SHA-256 identifiers in the replay source. Same PNG per profile, same Tesseract reader, parser, samples and export; only column preparation differs.
+
+| Capture | Legacy 3x/1.5 | Candidate B 2x/1.0 | Legacy flagged | Candidate B flagged |
+|---|---:|---:|---:|---:|
+| Native SDR | 11/11 | 11/11 | 0 | 0 |
+| Automatic HDR 280 | 9/11 | 11/11 | 2 | 0 |
+| Manual HDR 350 | 11/11 | 11/11 | 0 | 0 |
+| Total | 31/33 | 33/33 | 2 | 0 |
+
+At HDR 280 legacy labels omit Crit. Rate and numeric column omits 7.5%; exported ATK is 6.4 instead of 8.6 and CritRate is 10.5 instead of 7.5. Both are flagged, not silent misreads. Candidate B restores both columns and the two correct values without flags. The unchanged block still omits the final row and row fallbacks remain noisy. In every row screen=bag.echoes, autoCheck=ok; main/secondary texts also match their separate truth (Crit. Rate 22.0%, ATK 150). Set is unscored in all six rows, not counted in the 33-field denominators. No missing or silent wrong fields reported. No regressions on these three frames. This reproduces the specific reported problem on real WGC normalized pixels and agrees with live upstream-derived hardware test results. It does not establish universal HDR correctness, performance gain or exact internal Tesseract mechanism. Three frames of one echo, one hardware environment; existing 33-echo fixture corpus separately passed 362/362.
+
+The specific OCR investigation now has sufficient evidence for maintainer discussion. No further manual repetition requested at this stage. Preserve the original PNGs and report; before publishing images obtain user's explicit agreement and follow upstream fixture conventions. Remaining HDR PR #119 review concerns, broader hardware validation and fallback integrity are separate. No changes to production branches, public PR, or OCR-only branch in this record.
