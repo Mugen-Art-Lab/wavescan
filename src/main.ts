@@ -27,10 +27,10 @@ async function start() {
   // copy first, then the newest from Wuthering Tools in the background (ADR 0034).
   const gameData = await startGameData({ storage });
   const info = await getAppInfo().catch(() => null);
-  // App updates (ADR 0035). Local builds (no WAVESCAN_BUILD) never update themselves.
+  // Hardware-test branch only: disable official updater.
   const updater = createUpdater({
     installed: info?.version ?? "0.0.0",
-    enabled: Boolean(info?.build),
+    enabled: false,
     check: checkWithTauri,
     relaunch,
     storage,
