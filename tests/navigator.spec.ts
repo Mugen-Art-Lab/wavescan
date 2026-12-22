@@ -36,6 +36,57 @@ describe("navigator", () => {
     expect(result.errors).toBe(0);
   });
 
+  it("reads every echo with slow capture and repeated frame sequences", async () => {
+    const { result, ids } = await scan({
+      echoes: fakeEchoes(18),
+      selected: 4,
+      lag: 2,
+      pollsPerFrame: 4,
+    });
+    expect(result.reason).toBe("end-of-list");
+    expect(result.errors).toBe(0);
+    expect(ids).toEqual(range(18));
+  });
+
+  it("does not accept a single new panel frame repeated after the click", async () => {
+    const fake = createFakeGame({ echoes: fakeEchoes(6), selected: 4 });
+    const read: number[] = [];
+    let frozen: Awaited<ReturnType<typeof fake.deps.sampleRegions>> | undefined;
+    const navigator = createNavigator({
+      ...fake.deps,
+      async sampleRegions(regions, width) {
+        if (regions.length === 1 || fake.log.clicks.length === 0) {
+          return fake.deps.sampleRegions(regions, width);
+        }
+        frozen ??= await fake.deps.sampleRegions(regions, width);
+        return frozen;
+      },
+      onEcho: (echo) => read.push(echo.id),
+    }, { minLevel: 0 });
+    const result = await navigator.run();
+    expect(result.reason).toBe("end-of-list");
+    expect(result.errors).toBe(6);
+    expect(read).toEqual([]);
+  });
+
+  it("can stop during priming while capture keeps returning the same frame", async () => {
+    const fake = createFakeGame({ echoes: fakeEchoes(6) });
+    let frozen: Awaited<ReturnType<typeof fake.deps.sampleRegions>> | undefined;
+    let polls = 0;
+    const navigator = createNavigator({
+      ...fake.deps,
+      async sampleRegions(regions, width) {
+        if (regions.length === 1) return fake.deps.sampleRegions(regions, width);
+        frozen ??= await fake.deps.sampleRegions(regions, width);
+        if (++polls === 5) navigator.stop();
+        return frozen;
+      },
+    }, { minLevel: 0 });
+    const result = await navigator.run();
+    expect(result.reason).toBe("stopped");
+    expect(fake.log.clicks).toHaveLength(0);
+  });
+
   // 2026-10-08 report: nine +0 echoes; the 4th (Hoartoise, ATK, Freezing Frost) and 6th
   // (Hoartoise, ATK, Celestial Light) have the same panel apart from the small set icon.
   // The 6th used to count as "unchanged" because it looked like an echo read earlier.

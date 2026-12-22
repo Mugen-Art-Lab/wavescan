@@ -19,6 +19,7 @@ The capture layer should support HDR without teaching the scanner, OCR engines, 
 - Keep SDR as the default. Existing callers that omit color options continue to request the original BGRA8 path.
 - On Windows, explicit HDR capture requests `ColorFormat::Rgba16F` and normalizes each frame to the existing BGRA8 format at the WGC adapter boundary.
 - Normalize scRGB using a session-specific reference white and a luminance-preserving highlight shoulder. Alpha is treated as opaque; floating-point pixels never leave the adapter.
+- Normalize larger frames in pixel-aligned slices across at most four CPU threads, limited by available parallelism. Small frames stay serial; the same immutable curve and channel conversion are used in each worker. The release profile optimizes for speed rather than minimum size.
 - Automatic mode identifies the monitor containing the game window, reads its active DXGI output color space, and by default obtains Windows SDR reference white through display configuration APIs. An explicit custom reference white (80–480 nits) replaces that lookup only for a detected HDR output; SDR ignores it. The custom value never forces HDR or changes Windows settings. A Windows reference outside the supported range stops capture with guidance to choose a custom reference. This range is an application limit.
 - If the monitor, output color space, display topology, or (when using the system reference) SDR reference white cannot be identified confidently, automatic mode returns an error. It does not guess or silently select HDR.
 - Manual HDR accepts an explicit reference-white value, clamped to the supported 80–480 nit range.
@@ -39,6 +40,7 @@ The capture layer should support HDR without teaching the scanner, OCR engines, 
 - Keep scRGB conversion and tone mapping inside `platform/windows/hdr.rs`.
 - Preserve the existing BGRA8 `Frame` contract. Never pass RGBA16F into OCR, IPC, or saved data.
 - Test half-float decoding, invalid values, channel order, dimensions, reference-white scaling, and tone-map behaviour without HDR hardware.
+- Compare serial and parallel bytes exactly across different reference whites and uneven chunk sizes. Test capture mode and white propagation, resolved status, and pin expiry on restart with a simulated adapter.
 - Verify the Windows build and real HDR output on hardware. Windows SDR reference white is not the monitor's peak luminance, nor necessarily the best OCR normalization reference. Live testing on one display found improved Tesseract substat recognition with a custom reference; no universal custom default is inferred.
 - The remembered reference white is consent, not proof of correct OCR calibration or a unique display identity. Users can reset confirmation or choose manual HDR or SDR. Stop and restart capture after moving the game between displays or changing HDR. Live changes during an active capture are not detected by this implementation.
 

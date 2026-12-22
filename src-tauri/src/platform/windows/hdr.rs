@@ -8,6 +8,8 @@ use crate::frame::Frame;
 use crate::traits::{MAX_HDR_WHITE_NITS, MIN_HDR_WHITE_NITS};
 
 const KNEE: f32 = 0.75;
+const MAX_WORKERS: usize = 4;
+const MIN_PIXELS_PER_WORKER: usize = 256 * 1024;
 
 /// Decode positive finite IEEE 754 binary16 samples. Negative and invalid samples are black.
 fn linear_value(bits: u16) -> f32 {
@@ -69,6 +71,7 @@ fn map_rgb(r: f32, g: f32, b: f32) -> [f32; 3] {
 pub(super) struct HdrCurve {
     scaled: Vec<f32>,
     srgb: Vec<u8>,
+    worker_limit: usize,
 }
 
 impl HdrCurve {
@@ -84,6 +87,9 @@ impl HdrCurve {
             srgb: (0..=u16::MAX)
                 .map(|i| encode_srgb(f32::from(i) / 65535.0))
                 .collect(),
+            worker_limit: std::thread::available_parallelism()
+                .map_or(1, std::num::NonZeroUsize::get)
+                .min(MAX_WORKERS),
         }
     }
 
@@ -113,15 +119,62 @@ pub(super) fn normalize_hdr(
     if width == 0 || height == 0 || expected != Some(raw.len()) {
         return Err(Error::InvalidFrame("RGBA16F size mismatch".into()));
     }
-    let mut bgra = Vec::with_capacity(raw.len() / 2);
-    for pixel in raw.as_chunks::<8>().0 {
+    let workers = curve
+        .worker_limit
+        .min((raw.len() / 8 / MIN_PIXELS_PER_WORKER).max(1));
+    let mut bgra = vec![0; raw.len() / 2];
+    normalize_pixels_parallel(raw, &mut bgra, curve, workers);
+    Frame::from_bgra(width, height, seq, bgra)
+}
+
+/// Converts complete pixels, with the same curve regardless of the chunk or worker count.
+fn normalize_pixels(raw: &[u8], bgra: &mut [u8], curve: &HdrCurve) {
+    for (pixel, dest) in raw
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .zip(bgra.as_chunks_mut::<4>().0)
+    {
         let r = u16::from_le_bytes([pixel[0], pixel[1]]);
         let g = u16::from_le_bytes([pixel[2], pixel[3]]);
         let b = u16::from_le_bytes([pixel[4], pixel[5]]);
         let [r, g, b] = curve.convert(r, g, b);
-        bgra.extend_from_slice(&[b, g, r, 255]);
+        *dest = [b, g, r, 255];
     }
-    Frame::from_bgra(width, height, seq, bgra)
+}
+
+/// Splits a validated frame into disjoint pixel-aligned slices, using the calling
+/// thread for one slice. Small frames and single-core machines stay serial.
+fn normalize_pixels_parallel(raw: &[u8], bgra: &mut [u8], curve: &HdrCurve, workers: usize) {
+    let pixels = raw.len() / 8;
+    if workers <= 1 || pixels <= 1 {
+        normalize_pixels(raw, bgra, curve);
+        return;
+    }
+    let chunk_pixels = pixels.div_ceil(workers);
+    let completed = std::thread::scope(|scope| {
+        let mut chunks = raw
+            .chunks(chunk_pixels * 8)
+            .zip(bgra.chunks_mut(chunk_pixels * 4));
+        let Some((first, dest)) = chunks.next() else {
+            return true;
+        };
+        for (src, dest) in chunks {
+            if std::thread::Builder::new()
+                .spawn_scoped(scope, move || normalize_pixels(src, dest, curve))
+                .is_err()
+            {
+                return false;
+            }
+        }
+        normalize_pixels(first, dest, curve);
+        true
+    });
+    // If the OS cannot create another thread, all started workers have joined by
+    // here. Recompute the entire output serially rather than return a partial frame.
+    if !completed {
+        normalize_pixels(raw, bgra, curve);
+    }
 }
 
 #[cfg(test)]
@@ -166,6 +219,36 @@ mod tests {
             normalize_hdr(2, 1, 7, &raw, &HdrCurve::new(200)).unwrap(),
             frame
         );
+    }
+
+    #[test]
+    fn parallel_conversion_matches_original_pixel_loop() {
+        // Odd pixel count tests the final partial chunk. Include invalid, negative,
+        // subnormal and saturated half-float values as well as ordinary colours.
+        let raw: Vec<u8> = (0..4099_usize * 4)
+            .flat_map(|i| {
+                u16::try_from((i * 7919) % 65536)
+                    .unwrap()
+                    .to_le_bytes()
+            })
+            .collect();
+        for white in [80, 200, 280, 350, 480] {
+            let curve = HdrCurve::new(white);
+            let mut expected = Vec::with_capacity(raw.len() / 2);
+            for pixel in raw.as_chunks::<8>().0 {
+                let [r, g, b] = curve.convert(
+                    u16::from_le_bytes([pixel[0], pixel[1]]),
+                    u16::from_le_bytes([pixel[2], pixel[3]]),
+                    u16::from_le_bytes([pixel[4], pixel[5]]),
+                );
+                expected.extend_from_slice(&[b, g, r, 255]);
+            }
+            for workers in 1..=MAX_WORKERS {
+                let mut actual = vec![0; expected.len()];
+                normalize_pixels_parallel(&raw, &mut actual, &curve, workers);
+                assert_eq!(actual, expected);
+            }
+        }
     }
 
     #[test]

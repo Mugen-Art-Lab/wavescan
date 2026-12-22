@@ -337,6 +337,9 @@ export function createNavigator<Echo extends NavigatorEcho>(
    * user can go back to an echo already read.
    */
   const detector = createStableFrameDetector({ historySize: 0 });
+  // Capture can be slower than polling. Only a fresh captured frame is evidence
+  // of panel stability, including across priming and consecutive clicks.
+  let lastPanelSeq: number | null = null;
   /**
    * The set icon of the echo last read (or primed). The detector only sees the panel and
    * stats fingerprints, so a panel that settles on a "repeat" with a different set icon may
@@ -362,10 +365,14 @@ export function createNavigator<Echo extends NavigatorEcho>(
   async function primePanel(frame: FrameSize) {
     const started = deps.now();
     while (deps.now() - started <= PANEL_TIMEOUT_MS) {
+      checkStop();
       const panel = await samplePanel(frame);
-      if (panel && detector.observe(panel.fingerprints) === "stable-novel") {
-        commitPanel(panel);
-        return;
+      if (panel && panel.seq !== lastPanelSeq) {
+        lastPanelSeq = panel.seq;
+        if (detector.observe(panel.fingerprints) === "stable-novel") {
+          commitPanel(panel);
+          return;
+        }
       }
       await deps.sleep(POLL_MS);
     }
@@ -387,7 +394,8 @@ export function createNavigator<Echo extends NavigatorEcho>(
     for (;;) {
       checkStop();
       const panel = await samplePanel(frame);
-      if (panel) {
+      if (panel && panel.seq !== lastPanelSeq) {
+        lastPanelSeq = panel.seq;
         const event = detector.observe(panel.fingerprints);
         const setIconSettled = lastSetIcon !== null && !setIconChanged(panel.setIcon, lastSetIcon);
         lastSetIcon = panel.setIcon;

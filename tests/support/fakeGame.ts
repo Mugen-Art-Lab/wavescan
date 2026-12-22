@@ -40,6 +40,8 @@ export interface FakeGameOptions {
   selected?: number;
   /** Frames before a click or scroll shows on screen. */
   lag?: number;
+  /** Number of sample requests per captured frame (e.g. slow HDR capture). */
+  pollsPerFrame?: number;
   /** False: clicks are swallowed (Windows without administrator). */
   clicksLand?: boolean;
   /** Art brightness for a card; constant art makes every row look the same. */
@@ -104,6 +106,7 @@ export function createFakeGame(options: FakeGameOptions) {
   let spring: { from: number; to: number; start: number } | null = null;
   let selected = options.selected ?? 0;
   let seq = 0;
+  let polls = 0;
   let time = 0;
   const pending: { due: number; apply: () => void }[] = [];
   const log = { clicks: [] as FracPoint[], scrolls: [] as number[], maxReadsInFlight: 0 };
@@ -239,7 +242,7 @@ export function createFakeGame(options: FakeGameOptions) {
   const deps: NavigatorDeps<FakeEcho> = {
     frameSize: () => frame,
     async sampleRegions(regions: FracRect[]) {
-      nextFrame();
+      if (polls++ % (options.pollsPerFrame ?? 1) === 0) nextFrame();
       selectedAt.set(seq, selected);
       if (pinned.at(-1) !== seq) pinned.push(seq);
       if (pinned.length > PINNED_FRAMES) pinned.shift();

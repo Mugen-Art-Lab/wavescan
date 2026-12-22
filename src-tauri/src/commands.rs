@@ -655,7 +655,7 @@ mod tests {
     use super::*;
     use crate::geometry::Rect;
     use crate::safety::CONFIRMATION_PHRASE;
-    use crate::testing::{FakeFrames, FakeInput, FakeOcr, FakeWindowFinder};
+    use crate::testing::{FakeCaptureStart, FakeFrames, FakeInput, FakeOcr, FakeWindowFinder};
 
     fn state_with(frames: Vec<Frame>, lines: Vec<OcrLine>) -> AppState {
         AppState::new(Platform {
@@ -714,6 +714,85 @@ mod tests {
             Err(Error::Unsupported)
         ));
         assert!(!state.capture_status().running);
+    }
+
+    #[test]
+    fn capture_color_modes_forward_clamped_arguments_and_report_resolved_mode() {
+        for detected in [CaptureColorMode::Hdr, CaptureColorMode::Sdr] {
+            let request = Arc::new(Mutex::new(None));
+            let state = AppState::new(Platform {
+                finder: Box::new(FakeWindowFinder::focused()),
+                capture: Box::new(
+                    FakeFrames::new([white_frame()])
+                        .with_color_modes(detected, Arc::clone(&request)),
+                ),
+                ocr: Box::new(FakeOcr::returning(vec![])),
+                input: Box::new(FakeInput::default()),
+            });
+            for (fps, mode, white, clamped_fps, clamped_white) in [
+                (0, CaptureColorMode::Hdr, Some(1), 1, Some(80)),
+                (120, CaptureColorMode::Hdr, Some(999), 60, Some(480)),
+                (30, CaptureColorMode::Auto, None, 30, None),
+                (30, CaptureColorMode::Auto, Some(350), 30, Some(350)),
+                (30, CaptureColorMode::Sdr, Some(200), 30, Some(200)),
+            ] {
+                state.start_capture_with_mode(fps, mode, white).unwrap();
+                assert_eq!(
+                    *request.lock().unwrap(),
+                    Some(FakeCaptureStart {
+                        max_fps: clamped_fps,
+                        mode,
+                        white: clamped_white,
+                    })
+                );
+                let resolved = if mode == CaptureColorMode::Auto {
+                    detected
+                } else {
+                    mode
+                };
+                let status = state.capture_status();
+                assert!(status.running);
+                assert_eq!(status.color_mode, Some(resolved));
+                assert_eq!(
+                    status.hdr_white_nits,
+                    (resolved == CaptureColorMode::Hdr).then_some(clamped_white.unwrap_or(200))
+                );
+                assert!(status.frame.is_some());
+            }
+            state.stop_capture();
+            let status = state.capture_status();
+            assert!(!status.running);
+            assert_eq!(status.color_mode, None);
+            assert_eq!(status.hdr_white_nits, None);
+            assert_eq!(status.frame, None);
+        }
+    }
+
+    #[test]
+    fn restarting_in_a_new_color_mode_clears_pinned_frames() {
+        let state = AppState::new(Platform {
+            finder: Box::new(FakeWindowFinder::focused()),
+            capture: Box::new(
+                FakeFrames::new([white_frame()])
+                    .with_color_modes(CaptureColorMode::Hdr, Arc::new(Mutex::new(None))),
+            ),
+            ocr: Box::new(FakeOcr::returning(vec![])),
+            input: Box::new(FakeInput::default()),
+        });
+        let name = FracRect::new(0.685, 0.104, 0.27, 0.034);
+        state.start_capture(30).unwrap();
+        state.sample_regions(&[name], 32).unwrap();
+        assert!(state.crop_regions(1, &[name]).is_ok());
+
+        state
+            .start_capture_with_mode(30, CaptureColorMode::Auto, Some(280))
+            .unwrap();
+        assert!(matches!(
+            state.crop_regions(1, &[name]),
+            Err(Error::FrameExpired)
+        ));
+        state.sample_regions(&[name], 32).unwrap();
+        assert!(state.crop_regions(1, &[name]).is_ok());
     }
 
     #[test]

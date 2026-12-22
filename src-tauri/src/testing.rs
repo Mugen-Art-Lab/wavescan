@@ -9,7 +9,8 @@ use crate::error::Error;
 use crate::frame::Frame;
 use crate::geometry::{Rect, ScreenPoint};
 use crate::traits::{
-    FrameSource, GameWindow, InputDriver, Key, OcrEngine, OcrLine, WindowFinder, WindowId,
+    CaptureColorMode, FrameSource, GameWindow, InputDriver, Key, OcrEngine, OcrLine, WindowFinder,
+    WindowId,
 };
 
 /// A fake game window that tests can focus, minimise or close. Thread-safe so it can sit
@@ -162,11 +163,26 @@ impl InputDriver for FakeInput {
     }
 }
 
+/// The request passed through the capture adapter boundary, before resolving Auto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FakeCaptureStart {
+    /// Requested maximum frame rate.
+    pub max_fps: u32,
+    /// Requested mode, including unresolved Auto.
+    pub mode: CaptureColorMode,
+    /// Explicit reference white, if one was supplied.
+    pub white: Option<u32>,
+}
+
 /// Replays a fixed list of frames, one per [`FakeFrames::advance`].
 #[derive(Default)]
 pub struct FakeFrames {
     queue: VecDeque<Frame>,
     running: bool,
+    auto_mode: Option<CaptureColorMode>,
+    request: Option<Arc<Mutex<Option<FakeCaptureStart>>>>,
+    mode: CaptureColorMode,
+    white: Option<u32>,
 }
 
 impl FakeFrames {
@@ -174,8 +190,20 @@ impl FakeFrames {
     pub fn new(frames: impl IntoIterator<Item = Frame>) -> Self {
         Self {
             queue: frames.into_iter().collect(),
-            running: false,
+            ..Self::default()
         }
+    }
+
+    /// Simulates a Windows adapter with the given detected display mode, and
+    /// records requests so tests can inspect arguments even after boxing the source.
+    pub fn with_color_modes(
+        mut self,
+        auto_mode: CaptureColorMode,
+        request: Arc<Mutex<Option<FakeCaptureStart>>>,
+    ) -> Self {
+        self.auto_mode = Some(auto_mode);
+        self.request = Some(request);
+        self
     }
 
     /// Moves to the next frame (like time passing). Keeps the last frame at the end.
@@ -187,9 +215,45 @@ impl FakeFrames {
 }
 
 impl FrameSource for FakeFrames {
-    fn start(&mut self, _window: &GameWindow, _max_fps: u32) -> Result<(), Error> {
+    fn start(&mut self, window: &GameWindow, max_fps: u32) -> Result<(), Error> {
+        self.start_with_mode(window, max_fps, CaptureColorMode::Sdr, None)
+    }
+
+    fn start_with_mode(
+        &mut self,
+        _window: &GameWindow,
+        max_fps: u32,
+        mode: CaptureColorMode,
+        hdr_white_nits: Option<u32>,
+    ) -> Result<(), Error> {
+        self.stop();
+        if let Some(request) = &self.request {
+            *request.lock().unwrap() = Some(FakeCaptureStart {
+                max_fps,
+                mode,
+                white: hdr_white_nits,
+            });
+        }
+        if mode != CaptureColorMode::Sdr && self.auto_mode.is_none() {
+            return Err(Error::Unsupported);
+        }
+        self.mode = if mode == CaptureColorMode::Auto {
+            self.auto_mode.unwrap_or_default()
+        } else {
+            mode
+        };
+        // A simulated system reference white, not a recommended calibration.
+        self.white = (self.mode == CaptureColorMode::Hdr).then_some(hdr_white_nits.unwrap_or(200));
         self.running = true;
         Ok(())
+    }
+
+    fn color_mode(&self) -> CaptureColorMode {
+        self.mode
+    }
+
+    fn hdr_white_nits(&self) -> Option<u32> {
+        self.white
     }
 
     fn latest_frame(&self) -> Option<Arc<Frame>> {
@@ -206,6 +270,8 @@ impl FrameSource for FakeFrames {
 
     fn stop(&mut self) {
         self.running = false;
+        self.mode = CaptureColorMode::Sdr;
+        self.white = None;
     }
 }
 

@@ -75,7 +75,7 @@ The scanner checks your setup before it starts and tells you exactly what to cha
 SDR is still the default. If you play with HDR enabled, open **Settings → Scanning → Capture colour** and choose:
 
 - **SDR (default):** the original capture path. Turn HDR off in the game.
-- **Automatic (Windows):** detects HDR or SDR on the display containing the game each time capture starts. Confirm HDR when asked; Wavescan remembers the choice on this PC. Use the Windows reference white by default, or choose a custom value if text is misread.
+- **Automatic (Windows):** detects HDR or SDR on the display containing the game each time capture starts. It cannot detect the game's own HDR setting. Confirm HDR only if HDR is enabled in the game; otherwise choose SDR. Wavescan remembers the choice on this PC. Use the Windows reference white by default, or choose a custom value if text is misread.
 - **HDR (manual):** use HDR capture with a reference white you choose, without automatic display detection.
 
 The reference white (80–480 nits) controls how bright HDR text appears to the reader. Your monitor's peak brightness is a separate value. If Windows reports a value outside this range, choose **Custom** in Automatic mode. This only affects HDR. If text is misread, adjust the reference and run **Diagnostics** again. There is no single recommended value for all monitors.
