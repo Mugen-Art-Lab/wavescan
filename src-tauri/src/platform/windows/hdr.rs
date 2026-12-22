@@ -226,11 +226,7 @@ mod tests {
         // Odd pixel count tests the final partial chunk. Include invalid, negative,
         // subnormal and saturated half-float values as well as ordinary colours.
         let raw: Vec<u8> = (0..4099_usize * 4)
-            .flat_map(|i| {
-                u16::try_from((i * 7919) % 65536)
-                    .unwrap()
-                    .to_le_bytes()
-            })
+            .flat_map(|i| u16::try_from((i * 7919) % 65536).unwrap().to_le_bytes())
             .collect();
         for white in [80, 200, 280, 350, 480] {
             let curve = HdrCurve::new(white);
