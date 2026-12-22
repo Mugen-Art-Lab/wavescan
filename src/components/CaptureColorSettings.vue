@@ -9,8 +9,8 @@ const modes: { value: CaptureColorMode; label: string }[] = [
   { value: "hdr", label: "HDR (manual)" },
 ];
 const details: Record<CaptureColorMode, string> = {
-  sdr: "The original capture path. Turn off HDR in the game.",
-  auto: "Detect HDR or SDR on the game's display. Confirm HDR before scanning.",
+  sdr: "The original capture path. Use SDR game content (native HDR and Windows Auto HDR off).",
+  auto: "Detect HDR or SDR on the game's display, not the game itself. Confirm native HDR or Windows Auto HDR before scanning.",
   hdr: "Use HDR capture with a reference white you choose.",
 };
 
@@ -122,7 +122,7 @@ function changeWhite(event: Event) {
         id="auto-white-detail"
         class="text-xs opacity-75"
       >
-        Reference white applies only to detected HDR. Restart capture after moving the game to another display or changing HDR.
+        Reference white applies only to detected HDR. Restart capture after moving displays or changing HDR. If the game's HDR or Auto HDR changes, select Ask again next time when available.
       </p>
       <p
         v-if="current.mode === 'hdr' || current.autoWhiteSource === 'custom'"

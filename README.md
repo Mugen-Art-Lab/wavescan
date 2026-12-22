@@ -66,7 +66,7 @@ You need:
 
 - **Wuthering Waves set to English.** Other languages come later.
 - **A 16:9 or 16:10 game window**, e.g. 1920×1080, 2560×1440, 3840×2160, 1920×1200, 2880×1800. Fullscreen and windowed both work. Ultrawide (21:9) isn't supported yet.
-- **HDR off** in the game while scanning, unless you've enabled experimental HDR capture on Windows (see below). On macOS, keep HDR off.
+- **SDR game content** while scanning, unless you've enabled experimental HDR capture on Windows (see below). Turn off native HDR or Windows Auto HDR for the game, if applicable. On macOS, keep HDR off.
 
 The scanner checks your setup before it starts and tells you exactly what to change if something doesn't fit.
 
@@ -74,15 +74,15 @@ The scanner checks your setup before it starts and tells you exactly what to cha
 
 SDR is still the default. If you play with HDR enabled, open **Settings → Scanning → Capture colour** and choose:
 
-- **SDR (default):** the original capture path. Turn HDR off in the game.
-- **Automatic (Windows):** detects HDR or SDR on the display containing the game each time capture starts. It cannot detect the game's own HDR setting. Confirm HDR only if HDR is enabled in the game; otherwise choose SDR. Wavescan remembers the choice on this PC. Use the Windows reference white by default, or choose a custom value if text is misread.
+- **SDR (default):** the original capture path, for SDR game content.
+- **Automatic (Windows):** detects HDR or SDR on the display containing the game each time capture starts. It cannot tell whether the game is using native HDR, Windows Auto HDR, or SDR. Confirm HDR if the game uses either form of HDR; otherwise choose SDR. Wavescan remembers the choice on this PC. Use the Windows reference white by default, or choose a custom value if text is misread.
 - **HDR (manual):** use HDR capture with a reference white you choose, without automatic display detection.
 
 The reference white (80–480 nits) controls how bright HDR text appears to the reader. Your monitor's peak brightness is a separate value. If Windows reports a value outside this range, choose **Custom** in Automatic mode. This only affects HDR. If text is misread, adjust the reference and run **Diagnostics** again. There is no single recommended value for all monitors.
 
 Cancelling the HDR prompt stops capture and keeps your previous settings.
 
-Stop and restart capture after moving the game to another display or changing HDR settings. If Windows display detection fails, choose SDR (with HDR off in the game) or manual HDR. Wavescan never changes your Windows or game settings. HDR capture is experimental and only available on Windows.
+Stop and restart capture after moving the game to another display or changing HDR settings. If the game's native HDR or Windows Auto HDR changes, use **Ask again next time** in Automatic mode (when available) or select the appropriate capture mode in Settings. If Windows display detection fails, choose SDR for SDR game content or manual HDR. Wavescan never changes your Windows or game settings. HDR capture is experimental and only available on Windows.
 
 ## Your first scan
 

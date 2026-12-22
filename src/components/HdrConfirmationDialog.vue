@@ -34,19 +34,19 @@ onBeforeUnmount(() => resolveHdrConfirmation("cancel"));
         id="hdr-confirm-title"
         class="font-title text-2xl"
       >
-        Is HDR enabled in the game?
+        Is the game using HDR?
       </h2>
       <p
         id="hdr-confirm-description"
         class="text-sm"
       >
-        Windows reports HDR on the display containing the game, but cannot tell us whether HDR is enabled in the game.
-        If it is, Wavescan will use {{ pendingHdrWhite }} nits for normalization. Otherwise, choose SDR.
+        Windows reports HDR on the game's display, but Wavescan cannot detect whether the game is using HDR.
+        Choose HDR if the game uses native HDR or Windows Auto HDR. Wavescan will use {{ pendingHdrWhite }} nits for normalization. Otherwise, choose SDR.
         Wavescan can remember your choice on this PC.
       </p>
       <p class="text-sm opacity-75">
         HDR capture is experimental. If OCR misreads text, try a custom reference white in Settings.
-        Choosing SDR remembers that mode instead; it does not turn off HDR in Windows or the game.
+        Choosing SDR remembers that capture mode instead; it does not change HDR or Auto HDR settings.
       </p>
       <div class="modal-action flex-wrap">
         <button
@@ -61,14 +61,14 @@ onBeforeUnmount(() => resolveHdrConfirmation("cancel"));
           class="btn btn-outline"
           @click="resolveHdrConfirmation('sdr')"
         >
-          Game HDR off — use SDR
+          No, use SDR
         </button>
         <button
           type="button"
           class="btn btn-primary"
           @click="resolveHdrConfirmation('hdr')"
         >
-          Game HDR on — use HDR
+          Yes, use HDR
         </button>
       </div>
     </div>

@@ -24,7 +24,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     answer: [
       "The game must be in English.",
       "The window must be 16:9 or 16:10 (for example 1920×1080 or 2560×1600). Ultrawide isn't supported yet.",
-      "For SDR capture, turn HDR off in the game. On Windows, experimental HDR capture is available under Settings → Scanning.",
+      "For SDR capture, use SDR game content: disable native HDR or Windows Auto HDR for the game, if applicable. On Windows, experimental HDR capture is available under Settings → Scanning.",
       "If automatic HDR misreads text, try Custom reference white in Automatic mode first, or manual HDR or SDR, then run Diagnostics.",
       "You need to be on Bag → Echoes with an echo selected.",
     ],

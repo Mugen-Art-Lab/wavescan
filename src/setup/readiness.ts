@@ -20,7 +20,7 @@ export type WindowOutcome = { ok: true; value: GameWindow } | { ok: false; kind:
 /** Reminders shown under the checklist: Wavescan can't detect these yet. */
 export const SETUP_REMINDERS = [
   "Game language set to English",
-  "HDR off in the game, unless using experimental Windows HDR capture in Settings",
+  "Native HDR and Windows Auto HDR off, unless using experimental HDR capture in Settings",
   "Bag → Echoes open, sorted by Level",
 ] as const;
 

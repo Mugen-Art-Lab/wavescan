@@ -107,7 +107,7 @@ Key types:
 
 - `GameWindow { id, client_rect, scale_factor, focused, minimized }`, always re-queried before an action.
 - `Frame`: BGRA pixels with no row padding, plus a sequence number. Windows HDR is normalized before a `Frame` is created, using bounded parallel CPU conversion for larger frames; no downstream component handles RGBA16F. Auto mode only counts distinct frame sequences toward panel stability.
-- `CaptureColorMode`: SDR (default), manual HDR, or automatic Windows display detection. Non-Windows adapters remain SDR-only.
+- `CaptureColorMode`: SDR (default), manual HDR, or automatic Windows display detection (not a detector of native HDR or Auto HDR in the game). Non-Windows adapters remain SDR-only.
 - `Key`: a **closed list** (`Escape`, `B`, `C`), so auto mode can never type anything else.
 - Layout coordinates are fractions (`FracPoint`, `FracRect`) of the client area, converted to pixels only at the last moment (`geometry.rs`). Out-of-range fractions are **refused, never clamped**.
 
